@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistem Pakar Motor Matic</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17212b;--mut:#5b6875;--line:#d5dce3;--bar:#17212b;--amber:#f2a900;--red:#b3261e}
+*{box-sizing:border-box}body{font:15px/1.5 "Segoe UI",system-ui,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+header{background:var(--bar);color:#fff;padding:14px 20px;border-bottom:4px solid var(--amber)}header b{font-size:19px;display:block;margin-bottom:8px}
+nav{display:flex;flex-wrap:wrap;gap:4px}nav a{color:#cfd8e0;text-decoration:none;padding:6px 14px;border-radius:6px}nav a.on{background:var(--amber);color:#17212b;font-weight:600}
+main{max-width:960px;margin:auto;padding:20px}.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px;overflow-x:auto}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600}
+input,select,button{font:inherit;padding:8px 10px;margin:3px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);max-width:100%}
+button{cursor:pointer;background:var(--bar);color:#fff}button.alt{background:#fff;color:var(--ink)}button.del{background:#fff;color:var(--red);border-color:var(--red)}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}.stat a{background:var(--card);border-radius:10px;border-left:5px solid var(--amber);padding:12px 16px;text-decoration:none;color:var(--mut)}.stat strong{display:block;font-size:30px;color:var(--ink)}
+.meter{background:var(--line);border-radius:9px;height:10px;min-width:80px}.meter i{display:block;height:100%;background:var(--amber);border-radius:9px}
+.err{color:var(--red)}small{color:var(--mut)}
+@media print{header,button{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<header><b>Sistem Pakar Kerusakan Motor Matic Injeksi</b><nav><a href="#dashboard">Dashboard</a><a href="#gejala">Gejala</a><a href="#kerusakan">Kerusakan</a><a href="#aturan">Aturan</a><a href="#konsultasi">Konsultasi</a><a href="#riwayat">Riwayat</a></nav></header>
+<main id="m"></main>
+<script>
+// ===== Koneksi Supabase: isi dua baris ini =====
+const URL_SB='https://cditwvkxuhyzpsgufsxi.supabase.co';
+const KEY_SB='sb_publishable_reXzUtSf7Iv64lgvLX3gJA_5ClDwq1N';
+let db={gejala:[],kerusakan:[],aturan:[],riwayat:[]};
+async function api(path,method='GET',body){
+  const h={apikey:KEY_SB,'Content-Type':'application/json'};
+  if(KEY_SB.startsWith('eyJ'))h.Authorization='Bearer '+KEY_SB;
+  const r=await fetch(URL_SB.replace(/\/+$/,'')+'/rest/v1/'+path,{method,headers:h,body:body&&JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status+' '+await r.text());
+  return method==='GET'?r.json():null;
+}
+async function muat(){
+  const t=Object.keys(db);
+  const d=await Promise.all(t.map(x=>api(x+'?select=*&order=id.'+(x==='riwayat'?'desc':'asc'))));
+  t.forEach((x,i)=>db[x]=d[i]);
+}
+const gagal=e=>alert('Gagal terhubung ke database: '+e.message);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const kolom={gejala:['kode','nama'],kerusakan:['kode','nama','solusi'],aturan:['kerusakan_id','gejala_id','cf']};
+const label=(f,v)=>{if(!f.endsWith('_id'))return v;const x=db[f.slice(0,-3)].find(r=>r.id==v);return x.kode+' '+x.nama};
+const m=document.getElementById('m');
+let edit=null;
+
+// ===== CRUD =====
+function halamanData(t,pesan=''){
+  const f=kolom[t],lama=db[t].find(r=>r.id===edit);
+  const isian=f.map(x=>x.endsWith('_id')
+    ?`<select name="${x}">${db[x.slice(0,-3)].map(r=>`<option value="${r.id}" ${lama&&lama[x]===r.id?'selected':''}>${esc(r.kode+' '+r.nama)}</option>`).join('')}</select>`
+    :`<input name="${x}" placeholder="${x}" value="${esc(lama?lama[x]:'')}" required>`).join('');
+  m.innerHTML=`<h2>Data ${t}</h2>
+  <div class="box"><p class="err">${pesan}</p><form id="f">${isian}<button>${lama?'Simpan perubahan':'Tambah'}</button>${lama?'<button type="button" class="alt" id="batal">Batal</button>':''}</form></div>
+  <div class="box"><input id="cari" placeholder="Cari data ${t}"><table><tr>${f.map(x=>`<th>${x.replace('_id','')}</th>`).join('')}<th>Aksi</th></tr>
+  ${db[t].map(r=>`<tr class="baris">${f.map(x=>`<td>${esc(label(x,r[x]))}</td>`).join('')}<td><button class="alt" data-edit="${r.id}">Edit</button><button class="del" data-hapus="${r.id}">Hapus</button></td></tr>`).join('')}</table></div>`;
+  document.getElementById('cari').oninput=e=>m.querySelectorAll('.baris').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+  if(lama)document.getElementById('batal').onclick=()=>{edit=null;halamanData(t)};
+  document.getElementById('f').onsubmit=async e=>{
+    e.preventDefault();
+    const v={};
+    f.forEach(x=>v[x]=e.target.elements[x].value.trim());
+    if(f.some(x=>!v[x]))return halamanData(t,'Isian tidak boleh kosong.');
+    if(t==='aturan'){
+      v.kerusakan_id=+v.kerusakan_id;v.gejala_id=+v.gejala_id;v.cf=Number(v.cf.replace(',','.'));
+      if(!v.kerusakan_id||!v.gejala_id)return halamanData(t,'Tambahkan gejala dan kerusakan dulu.');
+      if(!(v.cf>=0&&v.cf<=1))return halamanData(t,'CF harus antara 0 dan 1.');
+    }
+    const ganda=db[t].some(r=>r.id!==edit&&(t==='aturan'?r.kerusakan_id===v.kerusakan_id&&r.gejala_id===v.gejala_id:r.kode.toLowerCase()===v.kode.toLowerCase()));
+    if(ganda)return halamanData(t,'Data sudah ada.');
+    try{
+      await api(lama?t+'?id=eq.'+lama.id:t,lama?'PATCH':'POST',v);
+      await muat();edit=null;halamanData(t);
+    }catch(err){gagal(err)}
+  };
+  m.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{edit=+b.dataset.edit;halamanData(t)});
+  m.querySelectorAll('[data-hapus]').forEach(b=>b.onclick=async()=>{
+    if(!confirm(t==='aturan'?'Hapus aturan ini?':'Hapus data ini beserta aturan yang memakainya?'))return;
+    const id=+b.dataset.hapus;
+    try{await api(t+'?id=eq.'+id,'DELETE');await muat();edit=null;halamanData(t)}catch(err){gagal(err)}
+  });
+}
+
+// ===== Algoritma Certainty Factor =====
+function diagnosa(pilih){
+  return db.kerusakan.map(k=>{
+    let cf=0;const cocok=[];
+    db.aturan.filter(a=>a.kerusakan_id===k.id).forEach(a=>{
+      const u=pilih[a.gejala_id]||0;
+      if(u>0){cf=cf+a.cf*u*(1-cf);cocok.push(db.gejala.find(g=>g.id===a.gejala_id).kode)}
+    });
+    return {...k,cf,cocok:cocok.sort().join(', ')};
+  }).filter(h=>h.cocok).sort((a,b)=>b.cf-a.cf);
+}
+
+function konsultasi(){
+  const U=[[0,'Tidak'],[0.2,'Tidak tahu'],[0.4,'Sedikit yakin'],[0.6,'Cukup yakin'],[0.8,'Yakin'],[1,'Sangat yakin']];
+  m.innerHTML=`<h2>Form Konsultasi</h2><p><small>Pilih tingkat keyakinan untuk gejala yang dialami. Biarkan "Tidak" jika tidak ada.</small></p>
+  <form id="f"><div class="box"><table><tr><th>Gejala</th><th>Keyakinan Anda</th></tr>
+  ${db.gejala.map(g=>`<tr><td>${esc(g.kode+' '+g.nama)}</td><td><select name="g${g.id}">${U.map(u=>`<option value="${u[0]}">${u[1]}</option>`).join('')}</select></td></tr>`).join('')}
+  </table></div><button>Diagnosa</button><button type="reset" class="alt">Kosongkan</button><p class="err" id="p"></p></form>`;
+  document.getElementById('f').onsubmit=e=>{
+    e.preventDefault();
+    const p={};
+    db.gejala.forEach(g=>p[g.id]=+e.target.elements.namedItem('g'+g.id).value);
+    const h=diagnosa(p);
+    if(!h.length){document.getElementById('p').textContent='Belum ada gejala yang cocok. Pilih minimal satu gejala yang punya aturan.';return}
+    const input=db.gejala.filter(g=>p[g.id]>0).map(g=>g.kode+' ('+p[g.id]+')').join(', ');
+    hasil(h,input);
+    api('riwayat','POST',{waktu:new Date().toLocaleString('id-ID'),input,hasil:h[0].nama,cf:h[0].cf}).then(muat).catch(gagal);
+  };
+}
+
+const tingkat=cf=>cf>0.8?'tinggi':cf>=0.5?'sedang':'rendah';
+const persen=cf=>(cf*100).toFixed(1).replace('.',',')+'%';
+function hasil(h,input){
+  const atas=h.filter(x=>Math.abs(x.cf-h[0].cf)<1e-9);
+  m.innerHTML=`<h2>Hasil Konsultasi</h2><div class="box"><h3>${atas.map(x=>esc(x.nama)).join(' / ')}: ${persen(h[0].cf)}</h3>
+  <p>Tingkat keyakinan ${tingkat(h[0].cf)}.${atas.length>1?' Nilainya seri, tambahkan gejala lain untuk membedakan.':''}</p>
+  ${atas.map(x=>`<p><b>Solusi ${esc(x.kode)}:</b> ${esc(x.solusi)}</p>`).join('')}<small>Gejala dipilih: ${esc(input)}</small></div>
+  <div class="box"><table><tr><th>Kode</th><th>Kerusakan</th><th>Gejala cocok</th><th>CF</th><th></th></tr>${h.map(x=>`<tr><td>${esc(x.kode)}</td><td>${esc(x.nama)}</td><td>${esc(x.cocok)}</td><td>${x.cf.toFixed(4)}</td><td><div class="meter"><i style="width:${x.cf*100}%"></i></div></td></tr>`).join('')}</table></div>
+  <button onclick="konsultasi()">Konsultasi lagi</button><button class="alt" onclick="print()">Cetak</button>`;
+}
+
+function riwayat(){
+  m.innerHTML=`<h2>Riwayat Konsultasi</h2><div class="box">${db.riwayat.length?`<table><tr><th>Waktu</th><th>Gejala</th><th>Diagnosa</th><th>CF</th></tr>${db.riwayat.map(r=>`<tr><td>${esc(r.waktu)}</td><td>${esc(r.input)}</td><td>${esc(r.hasil)}</td><td>${persen(r.cf)}</td></tr>`).join('')}</table>`:'Belum ada konsultasi.'}</div><button class="del" id="h">Hapus riwayat</button>`;
+  document.getElementById('h').onclick=()=>{if(confirm('Hapus semua riwayat?'))api('riwayat?id=gt.0','DELETE').then(muat).then(riwayat).catch(gagal)};
+}
+
+function tampil(){
+  const h=location.hash.slice(1)||'dashboard';edit=null;
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+h));
+  if(kolom[h])return halamanData(h);
+  if(h==='konsultasi')return konsultasi();
+  if(h==='riwayat')return riwayat();
+  m.innerHTML='<h2>Dashboard</h2><div class="stat">'+['gejala','kerusakan','aturan','riwayat'].map(k=>`<a href="#${k}">Data ${k}<strong>${db[k].length}</strong></a>`).join('')+`</div>
+  <div class="box"><h3>Cara memakai</h3><p>Buka menu Konsultasi, pilih gejala dan tingkat keyakinan, lalu tekan Diagnosa. Hasil dihitung dengan forward chaining dan certainty factor.</p></div>`;
+}
+window.onhashchange=tampil;
+m.textContent='Memuat data...';
+muat().then(tampil).catch(e=>m.textContent='Gagal memuat database. Cek Project URL dan key. '+e.message);
+</script>
+</body>
+</html>

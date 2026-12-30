@@ -128,6 +128,12 @@ function riwayat(){
   document.getElementById('h').onclick=()=>{if(confirm('Hapus semua riwayat?'))api('riwayat?id=gt.0','DELETE').then(muat).then(riwayat).catch(gagal)};
 }
 
+// ===== Identitas: ganti NIM, nama, dan file foto di sini =====
+const MHS=[
+  {nim:'ISI_NIM',nama:'ISI_NAMA',foto:'foto.jpg'}
+];
+const identitas=()=>`<div class="box" style="overflow-x:auto"><table><thead><tr><th>NIM</th><th>Nama</th><th>Pas Foto</th></tr></thead><tbody>${MHS.map(x=>`<tr><td>${x.nim}</td><td>${x.nama}</td><td><img src="${x.foto}" alt="Foto ${x.nama}" style="width:90px;height:120px;object-fit:cover"></td></tr>`).join('')}</tbody></table></div>`;
+
 function tampil(){
   const h=location.hash.slice(1)||'dashboard';edit=null;
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+h));

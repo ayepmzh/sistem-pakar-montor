@@ -131,8 +131,8 @@ function riwayat(){
 // ===== Identitas: ganti NIM, nama, dan file foto di sini =====
 const MHS=[
   {nim:'241110032',nama:'Danisa Arif Nugroho',foto:'foto.jpg'},
-  {nim:'ISI_NIM',nama:'ISI_NAMA',foto:'foto.jpg'},
-  {nim:'ISI_NIM',nama:'ISI_NAMA',foto:'foto.jpg'}
+  {nim:'241110041',nama:'Hendry Setyawan',foto:'foto.jpg'},
+  {nim:'241120110',nama:'Augitian Alba Setiaji',foto:'foto.jpg'}
   
 ];
 const identitas=()=>`<div class="box" style="overflow-x:auto"><table><thead><tr><th>NIM</th><th>Nama</th><th>Pas Foto</th></tr></thead><tbody>${MHS.map(x=>`<tr><td>${x.nim}</td><td>${x.nama}</td><td><img src="${x.foto}" alt="Foto ${x.nama}" style="width:90px;height:120px;object-fit:cover"></td></tr>`).join('')}</tbody></table></div>`;

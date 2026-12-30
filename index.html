@@ -136,6 +136,7 @@ function tampil(){
   if(h==='riwayat')return riwayat();
   m.innerHTML='<h2>Dashboard</h2><div class="stat">'+['gejala','kerusakan','aturan','riwayat'].map(k=>`<a href="#${k}">Data ${k}<strong>${db[k].length}</strong></a>`).join('')+`</div>
   <div class="box"><h3>Cara memakai</h3><p>Buka menu Konsultasi, pilih gejala dan tingkat keyakinan, lalu tekan Diagnosa. Hasil dihitung dengan forward chaining dan certainty factor.</p></div>`;
+  m.insertAdjacentHTML('beforeend',identitas());
 }
 window.onhashchange=tampil;
 m.textContent='Memuat data...';
